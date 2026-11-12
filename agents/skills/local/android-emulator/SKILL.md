@@ -137,6 +137,8 @@ emulator and its mirror down.
 - **Some screens expose no tree** (games, Flutter/Surface views, secure screens). Fall back to `shot` and `tap x y`.
 - **`type` is ASCII-ish.** `%s` handles spaces; emoji and newlines may not arrive. Set text through a deeplink,
   clipboard, or the app's own import path if it matters.
+- **`tap-text` echoes what it tapped.** The `[emu] Tapped "9"` line goes to stderr, so tapping a PIN or password
+  digit prints it. Redirect stderr (`$E tap-text 9 2>/dev/null`) or tap inside a hook when the digits are secret.
 - **The app may be running from a stale snapshot.** After installing a new build, `$E restore base` or
   `$E adb -- shell am force-stop <package>` before testing.
 - **Two emulators, one port.** One AVD per project, each on its own `consolePort`. Don't start two on 5580.
