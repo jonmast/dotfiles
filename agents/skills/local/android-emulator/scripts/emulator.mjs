@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { join } from "node:path";
 
 import {
   adbShell,
@@ -23,10 +22,11 @@ import {
   tapPoint,
   typeText,
 } from "./lib/android.mjs";
-import { HOME, initConfig, project, readConfig, SDK, TOOLS } from "./lib/config.mjs";
+import { HOME, initConfig, project, readConfig, TOOLS } from "./lib/config.mjs";
 import { displayRunning, findDisplay, keepingVnc, showOnVnc, startDisplay, stopDisplay, waitForDisplay } from "./lib/display.mjs";
+import { runHook } from "./lib/hooks.mjs";
 import { beginCommand, describeOwner, endCommand, hold, keepHold, lockStatus, release, runLocked, touchUsed } from "./lib/lock.mjs";
-import { log, sleep, tryRun } from "./lib/process.mjs";
+import { log, shellQuote, sleep, tryRun } from "./lib/process.mjs";
 import { findNode, formatNode, toJson } from "./lib/ui.mjs";
 
 // A shared Android emulator for one project: setup once, hold it, drive it, release it.
@@ -99,40 +99,6 @@ function requireRunning(c) {
   if (!emulatorRunning(c)) throw new Error("The emulator isn't running: emulator start");
 }
 
-function hookEnv(c) {
-  return {
-    ...process.env,
-    EMULATOR_HOME: HOME,
-    EMULATOR_CONFIG: configPath,
-    EMULATOR_PROJECT: root,
-    EMULATOR_AVD: c.avd.name,
-    EMULATOR_SERIAL: c.serial,
-    EMULATOR_ADB: TOOLS.adb,
-    ANDROID_HOME: SDK,
-    ANDROID_SDK_ROOT: SDK,
-    ANDROID_AVD_HOME: join(HOME, "avd"),
-  };
-}
-
-function runHook(c, hookName, hookArgs = []) {
-  const command = c.hooks[hookName];
-
-  if (command === undefined) throw new Error(`No hook "${hookName}" in ${configPath}; add hooks.${hookName}`);
-
-  log(`Running hook ${hookName}`);
-  const result = spawnSync("sh", ["-c", `${command} ${hookArgs.map(shellQuote).join(" ")}`], {
-    cwd: root,
-    env: hookEnv(c),
-    stdio: "inherit",
-  });
-
-  if (result.status !== 0) throw new Error(`Hook ${hookName} exited with ${result.status ?? result.signal}`);
-}
-
-function shellQuote(value) {
-  return `'${value.replaceAll("'", `'\\''`)}'`;
-}
-
 async function start(c) {
   if (emulatorRunning(c)) {
     log("The emulator is already running");
@@ -145,7 +111,7 @@ async function start(c) {
   const display = await waitForDisplay(c);
 
   if (display !== undefined) log(`The emulator is on ${display.output}${display.onVnc ? ", which VNC shows" : ""}`);
-  if (c.hooks.afterStart !== undefined) runHook(c, "afterStart");
+  if (c.hooks.afterStart !== undefined) runHook(c, root, configPath, "afterStart");
 }
 
 const commands = {
@@ -174,7 +140,7 @@ const commands = {
 
       await setup(c);
       startDisplay(c);
-      if (c.hooks.afterStart !== undefined) runHook(c, "afterStart");
+      if (c.hooks.afterStart !== undefined) runHook(c, root, configPath, "afterStart");
     },
   },
   start: {
@@ -221,7 +187,7 @@ const commands = {
       startDisplay(c);
       const display = await waitForDisplay(c);
 
-      if (c.hooks.afterStart !== undefined) runHook(c, "afterStart");
+      if (c.hooks.afterStart !== undefined) runHook(c, root, configPath, "afterStart");
       if (display !== undefined) log(`Restored ${wanted} and synced the clock; display ${display.output}`);
       else log(`Restored ${wanted} and synced the clock`);
     },
@@ -249,7 +215,7 @@ const commands = {
       const c = config();
 
       requireRunning(c);
-      if (c.hooks.configure !== undefined) runHook(c, "configure");
+      if (c.hooks.configure !== undefined) runHook(c, root, configPath, "configure");
       saveSnapshot(c, c.snapshots.ready);
       log(`Saved snapshot ${c.snapshots.ready}`);
     },
@@ -424,7 +390,7 @@ const commands = {
       const [hookName, ...rest] = positional(args);
 
       if (hookName === undefined) throw new Error("usage: emulator hook <name> [args]");
-      runHook(c, hookName, rest);
+      runHook(c, root, configPath, hookName, rest);
     },
   },
   hold: {
@@ -505,8 +471,8 @@ if (command === undefined) {
 }
 
 if (command.locked && process.env.EMULATOR_LOCKED !== "1") {
-  runLocked(slug, root, `emulator ${name}`, [name, ...args]);
-  process.exit();
+  // Inside this checkout's own hold the command runs here; otherwise a flock child re-execs this CLI.
+  if (runLocked(slug, root, `emulator ${name}`, [name, ...args])) process.exit();
 }
 
 if (process.env.EMULATOR_LOCKED === "1") beginCommand(slug, root, process.env.EMULATOR_LOCK_WHAT ?? `emulator ${name}`);

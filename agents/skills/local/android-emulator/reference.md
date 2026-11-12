@@ -16,9 +16,9 @@ ${EMULATOR_HOME:-~/.local/share/android-emulator}
 └── projects/<slug>.json    # this project's config (outside git)
 ```
 
-The lock lives in `/run/user/<uid>/emu-<slug>.{lock,owner,used}` (or `/tmp`). The AVD, app login and lock are per
-project config, so different projects on one host don't interfere; checkouts and worktrees of the same project share
-them.
+The lock lives in `/run/user/<uid>/emu-<slug>.{lock,owner,used}` (or `/tmp`); `EMULATOR_LOCK_DIR` moves it. The
+AVD, app login and lock are per project config, so different projects on one host don't interfere; checkouts and
+worktrees of the same project share them.
 
 ## Commands
 
@@ -89,19 +89,21 @@ Every command that touches the device takes the lock except `status`, `hold`, `r
   hand-off before `ready` is saved. Other names are only run by `emulator hook <name>`.
 
 The config's filename is the project key: the lock, AVD default, systemd units (`emu-<key>-emulator`,
-`emu-<key>-display`) and window title all derive from it. `EMULATOR_CONFIG` points at another file; `EMULATOR_HOME`
-moves the whole harness home.
+`emu-<key>-display`) and window title all derive from it. The default key is the main worktree's directory name, so
+every linked worktree of a repository shares one project; `EMULATOR_PROJECT` overrides the name. `EMULATOR_CONFIG`
+points at another file; `EMULATOR_HOME` moves the whole harness home.
 
 ## Hook environment
 
 ```
-EMULATOR_HOME, EMULATOR_CONFIG, EMULATOR_PROJECT   # paths
+EMULATOR_HOME, EMULATOR_CONFIG, EMULATOR_ROOT   # paths
 EMULATOR_AVD, EMULATOR_SERIAL, EMULATOR_ADB
 ANDROID_HOME, ANDROID_SDK_ROOT, ANDROID_AVD_HOME
 ```
 
-Hooks run with `sh -c "<command> <quoted args>"` in the project root, inheriting stdio. A non-zero exit fails the
-command.
+Hooks run with `sh -c "<command> <quoted args>"` in the project root (`EMULATOR_ROOT`), inheriting stdio. A non-zero
+exit fails the command. The harness does not set `EMULATOR_PROJECT` for hooks: it names the project, so a nested
+`emulator` call resolves the same config instead of treating the root path as a slug.
 
 ## Locking and holds
 
@@ -110,7 +112,8 @@ command.
 - A command re-execs itself under `flock`, and records and removes the owner entry around its run.
 - A hold spawns a detached `flock … emulator __keep-hold` keeper; the keeper owns the lock and exits on `release`
   (SIGTERM), or when nothing has touched it for the idle minutes.
-- A command from the holding checkout runs immediately and refreshes the idle clock.
+- A command from the holding checkout runs in that process instead of re-execing, and refreshes the idle clock. It
+  leaves the hold's owner entry intact, so `status` from another checkout still reports the hold.
 - Commands from other checkouts print who holds it, block, and run when it frees.
 
 ## How screenshot, UI and input work

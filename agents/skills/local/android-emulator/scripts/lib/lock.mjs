@@ -13,7 +13,10 @@ import { commandExists, log } from "./process.mjs";
 export const DEFAULT_IDLE_MINUTES = 20;
 const RELEASE_TIMEOUT_MS = 10_000;
 
+// EMULATOR_LOCK_DIR moves the lock files off the runtime directory; the tests use a temp dir.
 export function lockDir() {
+  if (process.env.EMULATOR_LOCK_DIR) return process.env.EMULATOR_LOCK_DIR;
+
   const uid = process.getuid?.();
 
   if (uid !== undefined && existsSync(join("/run/user", String(uid)))) return join("/run/user", String(uid));
@@ -129,7 +132,8 @@ export function lockStatus(slug, checkout) {
 }
 
 // Commands that drive the emulator take the lock. The child of flock re-execs this CLI with EMULATOR_LOCKED=1 and
-// records who holds it, so every command in this process tree is inside the lock.
+// records who holds it, so every command in this process tree is inside the lock. Returns true when a flock child ran
+// the command; false means this checkout already holds it and the caller should run the command itself.
 export function runLocked(slug, checkout, what, argv) {
   if (!commandExists("flock")) throw new Error("flock is not installed (util-linux)");
 
@@ -140,7 +144,7 @@ export function runLocked(slug, checkout, what, argv) {
     // A command can outlast the hold's idle minutes; keep the hold in use until this process exits.
     setInterval(() => touchUsed(slug), 30_000).unref();
 
-    return;
+    return false;
   }
 
   if (status.state === "held") log(`Waiting for the emulator lock: ${describeOwner(slug, status.owner)}`);
@@ -152,6 +156,8 @@ export function runLocked(slug, checkout, what, argv) {
   );
 
   process.exitCode = result.status ?? 1;
+
+  return true;
 }
 
 // The child of flock records who holds it for the length of one command, so `status` from another checkout names the

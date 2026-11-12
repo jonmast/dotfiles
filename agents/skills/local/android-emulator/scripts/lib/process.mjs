@@ -8,6 +8,10 @@ export function log(line) {
   console.error(`[emu] ${line}`);
 }
 
+export function shellQuote(value) {
+  return `'${value.replaceAll("'", `'\\''`)}'`;
+}
+
 export function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
     encoding: "utf8",

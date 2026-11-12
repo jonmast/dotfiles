@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 export const SKILL_DIR = resolve(import.meta.dirname, "..", "..");
 export const CLI = join(import.meta.dirname, "..", "emulator.mjs");
@@ -56,6 +56,18 @@ export function projectRoot(start = process.cwd()) {
   return root === "" ? resolve(start) : root;
 }
 
+// A linked worktree's top level is its own directory, but its common git dir is the main worktree's `.git`. Fall back
+// to the checkout root for non-git directories, bare repositories and older git versions.
+export function mainWorktree(root) {
+  const result = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  const common = result.status === 0 ? result.stdout.trim() : "";
+
+  return basename(common) === ".git" ? dirname(common) : root;
+}
+
 export function slugify(name) {
   const slug = name
     .toLowerCase()
@@ -68,7 +80,8 @@ export function slugify(name) {
 
 export function project(name) {
   const root = projectRoot();
-  const wanted = slugify(name || process.env.EMULATOR_PROJECT || basename(root));
+  // Every worktree shares the project name; the checkout root stays the hook cwd and the lock's checkout identity.
+  const wanted = slugify(name || process.env.EMULATOR_PROJECT || basename(mainWorktree(root)));
   const configPath = process.env.EMULATOR_CONFIG || join(PROJECTS, `${wanted}.json`);
   // A config shared by several checkouts keys the lock by its own name, so they contend for the same emulator.
   const slug = slugify(basename(configPath, ".json"));

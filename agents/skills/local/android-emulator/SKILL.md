@@ -18,7 +18,9 @@ $E status
 
 All state lives under `${EMULATOR_HOME:-~/.local/share/android-emulator}`: the Android SDK, the AVD, snapshots,
 downloaded APKs and the per-project config in `projects/<slug>.json`. Nothing is written into the repository, so
-worktrees and checkouts share one emulator and one app login.
+worktrees and checkouts share one emulator and one app login. The project is named after the main worktree's
+directory, so a linked worktree such as `~/.herdr/worktrees/kitty-hawk-pos-app/khk-46` uses the same config and
+emulator rather than starting a second one.
 
 ## First run in a project
 
@@ -102,7 +104,7 @@ If a label stops matching after the first fill (Android drops the placeholder on
 remembers that label's `resource-id`. As a last resort pass the id directly: `$E fill "id:com.example:id/email" "…"`.
 
 For anything the harness does not cover, put it in a hook — a shell command in the project config, run in the project
-directory with `EMULATOR_SERIAL`, `EMULATOR_ADB`, `EMULATOR_HOME` and `EMULATOR_AVD` set:
+directory with `EMULATOR_ROOT`, `EMULATOR_SERIAL`, `EMULATOR_ADB`, `EMULATOR_HOME` and `EMULATOR_AVD` set:
 
 ```sh
 $E hook fixtures
@@ -143,7 +145,7 @@ emulator and its mirror down.
 
 ## Project config outside git
 
-`$E init` writes `~/.local/share/android-emulator/projects/<repo-name>.json`. Keep it there: it names the dev store
+`$E init` writes `~/.local/share/android-emulator/projects/<project-name>.json`. Keep it there: it names the dev store
 or account, APK paths and hooks, which differ per machine. If the user explicitly wants the config committed, set
 `EMULATOR_CONFIG=/abs/path/emulator.json` (the lock and AVD follow that file's name), and commit that one file.
 
