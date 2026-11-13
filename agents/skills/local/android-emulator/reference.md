@@ -119,8 +119,9 @@ exit fails the command. The harness does not set `EMULATOR_PROJECT` for hooks: i
 ## How screenshot, UI and input work
 
 - `ui` runs `uiautomator dump /sdcard/emu-window.xml`, pulls it with `exec-out cat`, and flattens the `<node>` tags.
-  Activity/status bar nodes with empty text, description and id are omitted from the text listing but kept in
-  `--json`.
+  The text listing shows clickable elements, text fields and text that stands on its own. It drops wrappers with no
+  text or description (their resource id alone, e.g. `Screen.*` or `Component.*`) and labels that repeat the clickable
+  element they sit in. `--all` lists every visible node with a label; `--json` keeps every visible node.
 - `fill` hides the keyboard (`dumpsys input_method` → `mInputShown`), scrolls looking for the field, taps it, waits
   for focus, deletes the old text (`keyevent 67` per character), types (`input text`, spaces as `%s`), re-reads the
   screen and verifies the same field now holds the text. It remembers `label → resource-id` in

@@ -27,7 +27,7 @@ import { displayRunning, findDisplay, keepingVnc, showOnVnc, startDisplay, stopD
 import { runHook } from "./lib/hooks.mjs";
 import { beginCommand, describeOwner, endCommand, hold, keepHold, lockStatus, release, runLocked, touchUsed } from "./lib/lock.mjs";
 import { log, shellQuote, sleep, tryRun } from "./lib/process.mjs";
-import { findNode, formatNode, toJson } from "./lib/ui.mjs";
+import { findNode, formatNode, isVisible, listedNodes, toJson } from "./lib/ui.mjs";
 
 // A shared Android emulator for one project: setup once, hold it, drive it, release it.
 // See SKILL.md for the workflow and reference.md for every command and config field.
@@ -72,7 +72,7 @@ function usage() {
   show                        put the emulator on VNC for a human to watch or take over
   hold [--minutes N] "<why>"  hold the emulator across commands (default 20 idle minutes)
   release                     end this checkout's hold
-  ui [regex] [--json]         list on-screen elements with tap coordinates
+  ui [regex] [--all] [--json] list on-screen elements with tap coordinates
   wait <regex> [--timeout N]  wait until an element's text appears (default 60s)
   tap <x> <y>                 tap a point
   tap-text <regex>            tap the first visible element matching text
@@ -236,9 +236,9 @@ const commands = {
 
       const filter = positional(args)[0];
       const regex = filter === undefined ? undefined : new RegExp(filter, "i");
-      const visible = nodes.filter((node) => node.bounds.right > node.bounds.left && node.bounds.bottom > node.bounds.top);
+      const listed = has(args, "--all") ? nodes.filter(isVisible) : listedNodes(nodes);
 
-      for (const node of visible) {
+      for (const node of listed) {
         const line = formatNode(node);
 
         if (line.endsWith("] ")) continue;

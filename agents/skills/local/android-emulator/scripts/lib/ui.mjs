@@ -152,6 +152,29 @@ export function focusedField(nodes) {
   return nodes.find((node) => node.focused && isTextField(node));
 }
 
+function contains(outer, inner) {
+  return (
+    outer.left <= inner.left && outer.top <= inner.top && outer.right >= inner.right && outer.bottom >= inner.bottom
+  );
+}
+
+// The text listing skips layout wrappers (no text or description, not clickable, not a field) and labels that only
+// repeat the clickable element around them, such as the "1" inside a digit button. `--json` keeps every node.
+export function listedNodes(nodes) {
+  const visible = nodes.filter(isVisible);
+  const clickable = visible.filter((node) => node.clickable);
+
+  return visible.filter((node) => {
+    if (node.clickable || isTextField(node)) return true;
+
+    const label = collapseWhitespace(node.text) || collapseWhitespace(node.contentDesc);
+
+    if (label === "") return false;
+
+    return !clickable.some((parent) => contains(parent.bounds, node.bounds) && nodeLabel(parent) === label);
+  });
+}
+
 export function formatNode(node) {
   const point = center(node.bounds);
   const flags = `${node.clickable ? "c" : " "}${isTextField(node) ? "e" : " "}${node.checked ? "x" : " "}`;

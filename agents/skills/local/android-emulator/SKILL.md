@@ -83,6 +83,7 @@ Read the screen before tapping; never guess coordinates from a screenshot when t
 ```sh
 $E ui                       # x,y [c e x] text | content-desc | resource-id  (c=clickable, e=text field, x=checked)
 $E ui "checkout|total"      # filter by regex
+$E ui --all                 # also layout wrappers such as Screen.* ids, and labels inside buttons
 $E ui --json                # full bounds, class, resource id for scripting
 
 $E tap 640 400
