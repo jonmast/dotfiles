@@ -120,10 +120,6 @@ if type direnv &> /dev/null; then
   eval "$(direnv hook zsh)"
 fi
 
-if type mise &> /dev/null; then
-  eval "$(mise activate zsh)"
-fi
-
 # Keybindings for history search
 bindkey '^[[A' history-substring-search-up
 bindkey '^[[B' history-substring-search-down
@@ -301,3 +297,12 @@ export PATH="${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/opencode2/bin:$P
 
 # Machine-local overrides (untracked, per-host)
 [[ -f "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
+
+# mise activate goes last, after every PATH prepend above: a directory added
+# after activate otherwise ranks below mise's tools, and the tool bins here
+# would lose to ~/.local/bin and /usr/bin. Unset the snapshot first, or a
+# nested shell inherits its parent's and activate keeps that stale one.
+unset __MISE_ORIG_PATH
+if type mise &> /dev/null; then
+  eval "$(mise activate zsh)"
+fi
