@@ -59,6 +59,14 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 Issue both sub-agent calls together, in the foreground, and aggregate the reports they return.
 
+Run both on a **review tier**: a review is judgement work, so it takes a strong model even when the session asking for it runs on a cheap one.
+
+- **`opus-high`** (Opus 5.5, `high`) by default, the tier herdr-impl gives its reviewers; the user can name another at the start.
+- **`fable-medium`** is the escalation, proposed to the user when a report comes back thin: findings that restate the diff instead of judging it, or a hunk never read.
+- Never a `flash-*` tier: it is for mechanical work.
+- Pass the tier with each spawn; a caller waiting on one `code-review` from a reviewer it already pinned to a review tier lets its sub-agents inherit that pin.
+- The tiers and their models are herdr-dispatch's Tiers table. On a harness without tiers, pass its strongest review-capable model by name.
+
 **Standards sub-agent prompt** should include:
 
 - The full diff command and commit list.
@@ -77,7 +85,7 @@ If the spec is missing, skip the Spec sub-agent and note this in the final repor
 
 Present the two reports under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_).
 
-End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
+End with a one-line summary: total findings per axis, the tier each axis ran on, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
 
 ## Why two axes
 
