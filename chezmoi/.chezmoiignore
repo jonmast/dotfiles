@@ -8,3 +8,8 @@
 .config/opencode
 .agents
 {{- end }}
+
+# Disabled via lazyskills (moved to ~/.agents/skills/.lazyskills-disabled/).
+.agents/skills/context7-mcp
+.agents/skills/activating-shopify-delivery-customizations
+.agents/skills/using-qsv
