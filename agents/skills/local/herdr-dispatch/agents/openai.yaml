@@ -1,0 +1,5 @@
+interface:
+  display_name: "Herdr Dispatch"
+  short_description: "Hand a task to an opencode worker in its own Herdr worktree"
+policy:
+  allow_implicit_invocation: true

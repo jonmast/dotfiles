@@ -22,6 +22,8 @@ Read and follow the implement skill at ~/.agents/skills/implement/SKILL.md for t
 
 {{>rules}}
 
+Ask only at a real fork, where the ticket and epic leave two reasonable answers that build differently. When one answer clearly fits, take it and keep going. Note every decision you took, and every answer you were sent, in the commit message that acts on it and in your report.
+
 Acceptance criteria that need a live service, an external account, or a human can't be checked here: build up to that boundary and list them as unverified.
 
-Finish with a short report: each acceptance criterion met or not, the commits made, whether `git status` is clean, and anything unverified.
+Finish with a short report: each acceptance criterion met or not, the commits made, whether `git status` is clean, anything unverified, and the decisions you took.

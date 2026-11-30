@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Render a template from ../templates/ to stdout.
+ * Render a template to stdout. <template> is a name from ../templates/, or a path
+ * to a template file, such as another skill's.
  *
  *   render.ts <template> [key=value | key=@file]...
  *   render.ts --keys <template>      list the template's keys and what each holds
@@ -8,7 +9,8 @@
  * Template syntax, one construct per line:
  *   {{key}}             replaced by the key's value; key=@file reads the value from a file
  *   {{?key}} text       the line is kept, without the marker, only when key has a value
- *   {{>name}}           the line is replaced by templates/name.md, rendered with the same keys
+ *   {{>name}}           the line is replaced by name.md, rendered with the same keys, from
+ *                       the including template's directory or else ../templates/
  *   {{! key: doc }}     documents a key for --keys; dropped from the output
  *   {{! one-of: a b }}  exactly one of the keys must have a value
  *   {{! text }}         a note for maintainers; dropped from the output
@@ -21,7 +23,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const TEMPLATES = join(dirname(fileURLToPath(import.meta.url)), "..", "templates");
@@ -37,10 +39,21 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-function load(name: string): string[] {
-  const path = join(TEMPLATES, `${name}.md`);
-  if (!existsSync(path)) fail(`no template ${name} in ${TEMPLATES}`);
-  return readFileSync(path, "utf8").split("\n");
+function expand(path: string): string {
+  return path.replace(/^~(?=\/|$)/, homedir());
+}
+
+type Template = { name: string; dir: string; lines: string[] };
+
+/** A path, or a name looked up in `from` and then TEMPLATES. */
+function load(ref: string, from?: string): Template {
+  const candidates =
+    ref.includes("/") || ref.endsWith(".md")
+      ? [resolve(expand(ref))]
+      : [...(from ? [join(from, `${ref}.md`)] : []), join(TEMPLATES, `${ref}.md`)];
+  const path = candidates.find((p) => existsSync(p));
+  if (!path) fail(`no template ${ref}; looked for ${candidates.join(", ")}`);
+  return { name: basename(path, ".md"), dir: dirname(path), lines: readFileSync(path, "utf8").split("\n") };
 }
 
 function varsIn(line: string): string[] {
@@ -48,12 +61,13 @@ function varsIn(line: string): string[] {
 }
 
 /** Key -> doc, gathered from the template and its includes. */
-function keys(name: string, seen = new Set<string>()): Map<string, string> {
+function keys(ref: string, from?: string, seen = new Set<string>()): Map<string, string> {
   const found = new Map<string, string>();
   const add = (k: string, doc = "") => {
     if (!found.has(k) || (!found.get(k) && doc)) found.set(k, doc);
   };
-  for (const raw of load(name)) {
+  const template = load(ref, from);
+  for (const raw of template.lines) {
     const line = raw.trim();
     let m: RegExpMatchArray | null;
     if ((m = line.match(DOC))) {
@@ -61,7 +75,7 @@ function keys(name: string, seen = new Set<string>()): Map<string, string> {
     } else if ((m = line.match(INCLUDE))) {
       if (seen.has(m[1])) continue;
       seen.add(m[1]);
-      for (const [k, doc] of keys(m[1], seen)) add(k, doc);
+      for (const [k, doc] of keys(m[1], template.dir, seen)) add(k, doc);
     } else if (!COMMENT.test(line)) {
       const cond = line.match(COND);
       for (const k of [...varsIn(line), ...(cond ? [cond[1]] : [])]) add(k);
@@ -70,9 +84,15 @@ function keys(name: string, seen = new Set<string>()): Map<string, string> {
   return found;
 }
 
-function render(name: string, values: Map<string, string>, missing: Set<string>): string[] {
+function render(
+  ref: string,
+  from: string | undefined,
+  values: Map<string, string>,
+  missing: Set<string>,
+): string[] {
   const out: string[] = [];
-  for (let line of load(name)) {
+  const { name, dir, lines } = load(ref, from);
+  for (let line of lines) {
     const stripped = line.trim();
     let m: RegExpMatchArray | null;
     if ((m = stripped.match(ONE_OF))) {
@@ -84,7 +104,7 @@ function render(name: string, values: Map<string, string>, missing: Set<string>)
     }
     if (COMMENT.test(stripped)) continue;
     if ((m = stripped.match(INCLUDE))) {
-      out.push(...render(m[1], values, missing));
+      out.push(...render(m[1], dir, values, missing));
       continue;
     }
     if ((m = line.match(COND))) {
@@ -115,14 +135,14 @@ function main(argv: string[]): void {
     let v = pair.slice(eq + 1);
     if (!known.has(k)) fail(`${name} has no key ${JSON.stringify(k)}; keys: ${[...known.keys()].join(", ")}`);
     if (v.startsWith("@")) {
-      const path = v.slice(1).replace(/^~(?=\/|$)/, homedir());
+      const path = expand(v.slice(1));
       if (!existsSync(path)) fail(`${k}: no file ${path}`);
       v = readFileSync(path, "utf8").replace(/\n+$/, "");
     }
     values.set(k, v);
   }
   const missing = new Set<string>();
-  const lines = render(name, values, missing);
+  const lines = render(name, undefined, values, missing);
   if (missing.size) fail(`${name} needs values for: ${[...missing].sort().join(", ")}`);
   console.log(lines.join("\n").replace(/\n{3,}/g, "\n\n").replace(/^\n+|\n+$/g, ""));
 }

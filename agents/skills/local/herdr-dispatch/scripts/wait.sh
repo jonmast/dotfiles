@@ -20,9 +20,9 @@
 set -euo pipefail
 source "$(dirname "$0")/api.sh"
 
-usage() { echo "usage: wait.sh <session-id> [--interval SEC] [--timeout SEC] [--stall SEC] [--once]" >&2; exit 2; }
+usage() { echo "usage: wait.sh <worker> [--interval SEC] [--timeout SEC] [--stall SEC] [--once]" >&2; exit 2; }
 [[ $# -ge 1 ]] || usage
-sid=$1; shift
+sid=$(session_of "$1"); shift
 interval=5 timeout=0 stall=120 once=0
 while [[ $# -gt 0 ]]; do
   case $1 in

@@ -3,8 +3,8 @@
 set -euo pipefail
 source "$(dirname "$0")/api.sh"
 
-[[ $# -eq 1 ]] || { echo "usage: report.sh <session-id>" >&2; exit 2; }
-sid=$1
+[[ $# -eq 1 ]] || { echo "usage: report.sh <worker>" >&2; exit 2; }
+sid=$(session_of "$1")
 
 # One message per page: each step of a turn is its own message carrying its
 # tool output, and the reply is almost always the newest one.

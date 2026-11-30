@@ -3,5 +3,5 @@
 # wait.sh's states, or `running` or `unclosed` (see wait.sh --once).
 set -euo pipefail
 
-[[ $# -eq 1 ]] || { echo "usage: status.sh <session-id>" >&2; exit 2; }
+[[ $# -eq 1 ]] || { echo "usage: status.sh <worker>" >&2; exit 2; }
 exec "$(dirname "$0")/wait.sh" "$1" --once --interval 1
