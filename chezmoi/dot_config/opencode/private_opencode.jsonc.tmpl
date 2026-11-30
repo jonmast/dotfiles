@@ -1,8 +1,9 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "share": "disabled",
-  "small_model": "opencode-go/mimo-v2.6-flash",
-  "subagent_depth": 3,
+  "experimental": {
+    "subagent_depth": 3
+  },
   "mcp": {
     "servers": {
       "sentry": {
@@ -16,12 +17,14 @@
         "url": "https://mcp.context7.com/mcp",
         "headers": {
           "CONTEXT7_API_KEY": "{file:~/.config/secrets/opencode/context7-api-key}"
-        }
+        },
+        "pool": true
       },
       "mcp.syatt": {
         "type": "remote",
-        "url": "https://mcp.syatt.io/mcp?codemode=search_and_execute",
-        "oauth": {}
+        "url": "https://mcp.syatt.io/mcp",
+        "oauth": {},
+        "pool": true
       },
       // One server per project directory; every session in that directory
       // shares it, and it runs one tool call at a time. Bound calls so a
@@ -41,157 +44,213 @@
         }
       },
       // Zen on the Mac, via RemoteForward 21082 in the Mac's ~/.ssh/config
-      "my-zen": {
-        "type": "remote",
-        "url": "http://127.0.0.1:21082/mcp"
+      // "my-zen": {
+      //   "type": "remote",
+      //   "url": "http://127.0.0.1:21082/mcp"
+      // },
+      // Jev through Bifrost's TypeSafe-compatible route
+      "jev": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@jkudish/jev-mcp@0.14.7"
+        ],
+        "cwd": "~",
+        "pool": true,
+        "environment": {
+          "JEV_PROVIDER": "compatible",
+          "JEV_API_BASE_URL": "https://bifrost.homelab.jonmast.com/typesafe/v1/systemone",
+          "JEV_API_KEY": "{file:~/.config/secrets/opencode/bifrost-jev-vk}",
+          "JEV_MCP_MODEL": "opencode-jev/jev-1.13"
+        }
+      },
+      "browse": {
+        "type": "local",
+        "command": [
+          "{{ .chezmoi.homeDir }}/.local/bin/browse",
+          "mcp"
+        ],
+        "cwd": "~",
+        "pool": true,
+        "environment": {
+          "OPENCODE_BROWSER_RUNTIME": "auto-update"
+        }
       }
     }
   },
-  "permission": {
-    "external_directory": {
-      "{{ .chezmoi.homeDir }}/.agents/skills/*": "allow",
-      "{{ .chezmoi.homeDir }}/projects/vtex/ethel/*": "allow"
+  "permissions": [
+    {
+      "action": "external_directory",
+      "resource": "{{ .chezmoi.homeDir }}/.agents/skills/*",
+      "effect": "allow"
     },
-    "bash": {
-      // "*": "ask",
-      "cat *": "allow",
-      "sed *": "allow",
-      "echo *": "allow",
-      "gt modify *": "ask",
-      "git push *": "ask",
-      "acli *": "deny", // deprecated
-      "jira *": "ask",
-      "JIRA_READ_ONLY=1 jira *": "allow",
-      "jira config *": "allow",
-      "jira schema *": "allow",
-      // These are too broad
-      // "jira * list *": "allow",
-      // "jira * show *": "allow",
-      // "jira * search *": "allow",
-      "jira issues view *": "allow",
-      "jira issues show *": "allow",
-      "jira issues mine *": "allow",
-      "jira issues list-transitions *": "allow",
-      "jira issues list *": "allow",
-      "jira search *": "allow",
-      "tempo *": "ask",
-      "tempo list *": "allow",
-      "*/api-runner exec *": "ask",
-      "aws-sso *": "deny",
-      "yarn aws-invoke *": "ask"
+    {
+      "action": "external_directory",
+      "resource": "{{ .chezmoi.homeDir }}/projects/vtex/ethel/*",
+      "effect": "allow"
     },
-  },
+    // { "action": "shell", "resource": "*", "effect": "ask" },
+    {
+      "action": "shell",
+      "resource": "cat *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "sed *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "echo *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "gt modify *",
+      "effect": "ask"
+    },
+    // { "action": "shell", "resource": "git push *", "effect": "ask" },
+    {
+      "action": "shell",
+      "resource": "acli *",
+      "effect": "deny"
+    }, // deprecated
+    {
+      "action": "shell",
+      "resource": "jira *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "JIRA_READ_ONLY=1 jira *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "jira config *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "jira schema *",
+      "effect": "allow"
+    },
+    // These are too broad
+    // { "action": "shell", "resource": "jira * list *", "effect": "allow" },
+    // { "action": "shell", "resource": "jira * show *", "effect": "allow" },
+    // { "action": "shell", "resource": "jira * search *", "effect": "allow" },
+    {
+      "action": "shell",
+      "resource": "jira issues view *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "jira issues show *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "jira issues mine *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "jira issues list-transitions *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "jira issues list *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "jira search *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "tempo *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "tempo list *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "*/api-runner exec *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "aws-sso *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "yarn aws-invoke *",
+      "effect": "ask"
+    },
+  ],
   "references": {
     "ethel": {
       "path": "{{ .chezmoi.homeDir }}/projects/vtex/ethel"
     }
   },
-  "agent": {
-    "plan": {
-      "permission": {
-        "bash": {
-          "*": "ask",
-          "git diff *": "allow",
-          "git status *": "allow",
-          "git status": "allow",
-          "ls": "allow",
-          "npm run *": "allow",
-          "pwd": "allow"
-        }
-      }
+  "agents": {
+    "title": {
+      "model": "opencode-go/mimo-v2.6-flash",
     },
     "explore": {
-      "model": "opencode-bifrost-go/deepseek-v4.1-flash",
-      "variant": "low"
+      "model": "opencode-bifrost-go/deepseek-v4.1-flash#low",
     },
     "light": {
-      "model": "opencode-bifrost-go/deepseek-v4.1-flash",
+      "model": "opencode-bifrost-go/deepseek-v4.1-flash#low",
       "mode": "subagent",
-      "variant": "low",
-      "description": "Fast, cheap subagent for simple mechanical work: renames, small edits, boilerplate, straightforward questions.",
-      "permission": {
-        "question": "deny",
-      }
+      "description": "Fast, nearly free subagent for simple mechanical work: renames, small edits, boilerplate, straightforward questions.",
     },
     "standard": {
-      "model": "opencode-bifrost-go/deepseek-v4.1-flash",
-      // "model": "opencode-bifrost-go/minimax-m3",
+      "model": "opencode-bifrost-go/deepseek-v4.1-flash#high",
       "mode": "subagent",
-      "variant": "max",
-      "description": "Balanced subagent for typical coding tasks and moderate complexity.",
-      "permission": {
-        "question": "deny",
-      }
+      "description": "Balanced cheap subagent for typical coding tasks and moderate complexity.",
     },
     "reviewer": {
       "description": "Reviews code for best practices and potential issues.",
       "mode": "subagent",
-      // "model": "bifrost-claude/claude-fable-5-1",
-      "model": "bifrost-claude/claude-opus-5-5",
-      "variant": "xhigh",
-      "prompt": "You are a code and architecture reviewer. Evaluate the code or plan for robustness, architectural quality, and project standards.",
-      "permission": {
-        "write": "deny",
-        "question": "deny",
-      }
+      // "model": "bifrost-claude/claude-fable-5-2",
+      "model": "bifrost-claude/claude-opus-5-5#high",
+      "system": "You are a code and architecture reviewer. Evaluate the code or plan for robustness, architectural quality, and project standards.",
+      "permissions": [
+        {
+          "action": "edit",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "question",
+          "effect": "deny",
+          "resource": "*"
+        },
+      ]
     }
   },
-  "plugin": [
-    // "file://{{ .chezmoi.homeDir }}/up-to-no-good/superpowers",
-    // "@cortexkit/aft-opencode@latest",
-    // "@cortexkit/opencode-magic-context@latest",
-    // "@cortexkit/opencode-anthropic-auth@1.22.0",
-    // [
-    //   "file://{{ .chezmoi.homeDir }}/up-to-no-good/replicants",
-    //   {
-    //     "preset": "standard",
-    //     "presets": {
-    //       "standard": {
-    //         "light": {
-    //           // "model": "opencode-go/deepseek-v4-flash"
-    //           "model": "opencode-go/mimo-v2.5",
-    //         },
-    //         "standard": {
-    //           "model": "opencode-go/deepseek-v4-flash",
-    //           "variant": "max",
-    //           // "model": "opencode-go/hy3",
-    //           // "model": "anthropic/claude-sonnet-5"
-    //         },
-    //         "heavy": {
-    //           "model": "anthropic/claude-fable-5"
-    //           // "model": "anthropic/claude-opus-4-8"
-    //           // "model": "opencode-go/glm-5.2"
-    //         }
-    //       }
-    //     }
-    //   }
-    // ]
-  ],
   "plugins": [
-    "@jonmast/opencode-bifrost",
-    "@prevalentware/opencode-goal-plugin",
+    {
+      "package": "@jonmast/opencode-bifrost",
+      "options": {
+        "advisor": false,
+        "advisorModel": "claude-fable-5-2",
+      },
+    },
     "{{ .chezmoi.homeDir }}/up-to-no-good/idle-compaction",
   ],
   "instructions": [
     "{{ .chezmoi.homeDir }}/.config/opencode/rules/*.md"
   ],
   "lsp": false,
-  "snapshot": false,
-  "compaction": {
-    "auto": false,
-    "prune": false
-  },
-  "provider": {
-    "homelab": {
-      "npm": "@ai-sdk/openai-compatible",
-      "options": {
-        "baseURL": "http://llm.homelab.jonmast.com/v1"
-      },
-      "models": {
-        "qwen3.6": {
-          "name": "Qwen 3.6"
-        }
-      }
-    },
-  }
 }
